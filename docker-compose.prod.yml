@@ -1,0 +1,23 @@
+services:
+  # Nginx, отдающий сгенерированную статику Nuxt SPA (production-деплой)
+  nuxt-nginx-spa:
+    build:
+      context: .
+      dockerfile: docker/nginx.Dockerfile
+      target: production
+    image: nuxt-nginx-spa:latest
+    pull_policy: never
+    container_name: nuxt-nginx-spa
+    restart: unless-stopped
+    networks:
+      - nuxt-spa-network
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://localhost/ > /dev/null 2>&1 || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  nuxt-spa-network:
+    driver: bridge

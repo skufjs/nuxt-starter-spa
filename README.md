@@ -1,73 +1,125 @@
-# Nuxt Boilerplate — SPA (Nuxt 3 + Node.js dev-server + Nginx production)
+# Nuxt Boilerplate — SPA (Nuxt 4 + Nginx + статика)
 
-Этот репозиторий — **boilerplate** для развёртывания Nuxt 3 в режиме **SPA (Single Page Application, `ssr: false`)** в Docker. Проект рассчитан на скаффолдер `npx nuxi@latest init`. Сделан по образу и подобию `vue-starter-vite`: та же структура `docker/`, те же имена compose-файлов и единый «язык команд» через `Makefile`.
+**Boilerplate** для проектов на Nuxt 4 в режиме **SPA (Single Page Application, `ssr: false`)** в Docker.
 
-> **Что такое SPA в Nuxt?** При `ssr: false` сервер отдаёт почти пустой `index.html` + JS-бандл. HTML «оживает» **в браузере пользователя** после загрузки JS. По сути это классическое Vue-приложение, только с файловым роутингом, авто-импортами и DX от Nuxt. Node-рантайм в проде не нужен.
+> **Что такое SPA?** Коротко: сервер отдаёт почти пустой HTML и JS, а страницу рисует **браузер**. По сути это обычное приложение на Vue, но с удобствами Nuxt: страницы по именам файлов, автоимпорт, `useFetch`. Node в production не нужен.
 
-## 👨‍👩‍👧‍👦 Семейство Nuxt-стартеров
+## 🎯 Для каких проектов
 
-| Стартер | Режим | Что в проде | Когда брать |
-|---|---|---|---|
-| **`nuxt-starter-spa` (этот)** | SPA (`ssr: false`) | **Nginx + статика** | Приложения «за логином» без SEO (админки, дашборды, CRM) |
-| `nuxt-starter-ssg` | SSG (`nuxt generate`) | Nginx + статика | Блоги, документация, лендинги, портфолио |
-| `nuxt-starter-ssr` | SSR (по умолчанию) | Node-контейнер (+ Nginx proxy) | Динамика + SEO (e-commerce, новости) |
-| `nuxt-starter-hybrid` | Hybrid (`routeRules`) | Node-контейнер (+ Nginx proxy) | Сложные сайты: часть SSG, часть SSR/SPA |
+| Что делаете | Почему | Что брать |
+|---|---|---|
+| Лендинг, портфолио, документация, блог компании | Содержимое одинаково для всех и меняется редко | `nuxt-starter-ssg` |
+| **Админка, CRM, дашборд, личный кабинет, внутренний инструмент** | Всё за логином, поисковики не нужны | **`nuxt-starter-spa` (этот)** |
+| Интернет-магазин, новости, объявления, соцсеть, поиск билетов | Данные меняются часто или у каждого свои, а поисковики нужны | `nuxt-starter-ssr` |
+| Магазин с блогом и админкой, сервис с лендингом и кабинетом, медиа | В одном проекте есть страницы разных видов | `nuxt-starter-hybrid` |
+| Виджет, учебный проект на чистом Vue | Возможности Nuxt не нужны | `vue-starter-vite` |
+| Сайт вместе с бэкендом на NestJS | Нужны база, очередь, вход | `nestjs-starter-*-nuxt` |
 
-**Инфраструктурно SPA и SSG — один мир (Nginx + статика).** Главное отличие: в SPA контент рендерится **в браузере** (плохой SEO, но простой деплой и удобно для приложений «за логином»), а в SSG HTML генерируется **на этапе сборки** (идеальный SEO).
+Не уверены — берите `nuxt-starter-hybrid`: без правил он работает как SSR, а нужный режим включается одной строкой для любого адреса.
+
+| | **SPA** | SSG | SSR | Hybrid |
+|---|---|---|---|---|
+| Кто создаёт страницу | браузер | сборка | сервер, на каждый запрос | зависит от адреса |
+| Поисковики и превью в соцсетях | плохо | отлично | отлично | отлично, кроме `ssr: false` |
+| Свои данные у каждого посетителя | да | только в браузере | да | да, без кеша |
+| Как обновить содержимое | само, через API | пересобрать сайт | само | само, по сроку кеша |
+| Папка `server/` в production | не работает | не работает | работает | работает |
+| Что в production | Nginx | Nginx | Node и Nginx | Node и Nginx |
 
 ## 🚀 Основные возможности
 
-*   **Современный стек:**
-    *   **Node.js 24 (Alpine)** — dev-сервер Nuxt с поддержкой **Hot Module Replacement (HMR)** на порту `3000`.
-    *   **Nginx 1.29 (Alpine)** — отдача сгенерированной SPA-статики (`.output/public/`) в production.
-*   **Разделение окружений:** готовые конфигурации для **Development** (монтирование кода + HMR) и **Production** (multi-stage сборка, иммутабельный образ со статикой внутри).
-*   **SPA-ready:** конфиг Nginx с поддержкой клиентского роутинга (`try_files $uri $uri/ /index.html`), gzip и кешированием хешированных ассетов `/_nuxt/`.
-*   **Makefile** — автоматизация всех рутинных операций (установка, запуск, логи, npm-команды).
-
-## 🤔 Нужен ли Nginx? (Node vs Nginx)
-
-Короткий ответ: **в development — нет, в production — да.**
-
-*   **Development:** используется встроенный dev-сервер **Nuxt** (на Node, Nitro). Он даёт HMR и удобную отладку.
-*   **Production:** dev-сервер Nuxt использовать **нельзя**. При SPA команда `npm run generate` (с `ssr: false`) создаёт статику в `.output/public/`, которую отдаёт **Nginx**. Node-рантайм в проде **не запускается**.
-
-## 📂 Структура проекта
-
-*   `docker/` — Dockerfiles и конфигурационные файлы для Node и Nginx.
-*   `docker-compose.yml` — Базовая конфигурация и разработка (Nuxt HMR).
-*   `docker-compose.prod.yml` — Прод-конфигурация (для деплоя, без проброса портов).
-*   `docker-compose.prod.local.yml` — Локальный запуск production-сборки.
-*   `Makefile` — Главный пульт управления проектом.
+*   **Nuxt 4** и **Node.js 24 (Alpine)**. Правки кода появляются в браузере сразу (HMR).
+*   **Nginx 1.31 (Alpine)** в production: отдаёт готовые файлы. Node там не запускается.
+*   **Development** и **Production** разделены: отдельные compose-файлы и образы.
+*   **Режим уже настроен** в `nuxt.config.ts`, пример страницы показывает его работу.
+*   **Makefile** для всех операций.
 
 ## 🛠 Быстрый старт (Development)
 
-1.  Создайте Nuxt-проект (или используйте существующий):
+1.  Создайте проект:
     ```bash
-    npx nuxi@latest init my-nuxt-app
+    npm create nuxt@latest my-nuxt-app -- --template minimal --packageManager npm --no-gitInit --no-modules
     cd my-nuxt-app
     ```
-2.  Скопируйте в корень проекта содержимое boilerplate (папку `docker/`, compose-файлы, `Makefile`, `.dockerignore`, `.env.docker`, `.env.production.example`).
-3.  Создайте `.env`:
+2.  Скопируйте в него файлы boilerplate — шаг 2 в [SETUP.md](SETUP.md).
+3.  Запустите:
     ```bash
     cp .env.docker .env
-    ```
-4.  Запустите полную инициализацию:
-    ```bash
     make setup
     ```
 
-## ⚙️ Нюанс конфигурации SPA (`nuxt.config.ts`)
+## ⚙️ Подробная настройка SPA
 
-**Обязательно** отключите SSR — это и есть определяющая характеристика стартера:
+Режим включает одна строка в `nuxt.config.ts`, в заготовке она уже есть:
 
-```typescript
-// nuxt.config.ts
+```ts
 export default defineNuxtConfig({
-  ssr: false, // ← ключевая строка: рендеринг полностью на клиенте
-})
+  ssr: false,
+});
 ```
 
-Production-статика собирается командой `npm run generate` (см. `make npm-generate`) — при `ssr: false` она даёт SPA-бандл с `index.html`.
+### Данные
+
+Все запросы делает браузер, прямо к API:
+
+```ts
+const { apiBase } = useRuntimeConfig().public;
+const { data, status, error } = useFetch('/orders', { baseURL: apiBase });
+```
+
+- `await` перед `useFetch` не нужен: страница сразу откроется, а пока `status` равен `pending`, покажите загрузку.
+- Если API на другом домене, в нём нужно разрешить CORS для адреса сайта.
+- Папка `server/` в production не работает: сервера нет.
+
+### Страницы за логином
+
+Файл `app/middleware/auth.global.ts` выполняется перед каждой страницей:
+
+```ts
+export default defineNuxtRouteMiddleware((to) => {
+  const user = useState('user');
+  if (!user.value && to.path !== '/login') return navigateTo('/login');
+});
+```
+
+Это удобство, а не защита: права обязан проверять API.
+
+### Экран загрузки
+
+Пока загружается JS, посетитель видит пустую страницу. Положите в `app/spa-loading-template.html` обычный HTML со стилями, и до запуска Nuxt будет виден он.
+
+### Адреса страниц
+
+Nginx на любой неизвестный адрес отдаёт `200.html`, а дальше страницу выбирает Nuxt. Поэтому `/orders/5` открывается и по прямой ссылке. Страницу «не найдено» показывает тоже Nuxt, а код ответа всегда 200.
+
+### Переменные
+
+`NUXT_PUBLIC_*` вписываются в файлы сайта **при сборке**. После правки `.env.production` выполните `make up-prod`: одного перезапуска мало. Новую переменную добавьте в четыре места:
+
+1. `runtimeConfig.public` в `nuxt.config.ts`;
+2. `.env.docker` и `.env.production.example` (и в свои `.env`, `.env.production`);
+3. `args` в `docker-compose.prod.yml`;
+4. `ARG` в `docker/nginx.Dockerfile`.
+
+Секретов в этом режиме быть не может: всё, что есть в файлах сайта, видно любому.
+
+## 📂 Структура проекта
+
+*   `nuxt.config.ts` — режим и настройки Nuxt.
+*   `app/app.vue`, `app/pages/` — страницы.
+*   `docker/node.Dockerfile` — разработка.
+*   `docker/nginx.Dockerfile` — сборка сайта и Nginx с готовыми файлами.
+*   `docker/nginx/conf.d/nuxt.conf` — настройки Nginx.
+*   `docker-compose.yml` — разработка.
+*   `docker-compose.prod.yml` — production на сервере.
+*   `docker-compose.prod.local.yml` — добавка для запуска production на своей машине.
+*   `Makefile` — главный пульт управления проектом.
+
+Production устроен так:
+
+```text
+Browser → Nginx (:80) → готовые файлы внутри образа
+```
 
 ## 💻 Основные команды (Makefile)
 

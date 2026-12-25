@@ -1,6 +1,6 @@
 # Инструкция по работе с Nuxt Boilerplate — SPA
 
-Этот boilerplate предназначен для быстрого развёртывания Nuxt 3 в режиме **SPA (`ssr: false`)** в Docker с архитектурой **Nuxt dev-server (Node.js 24) для разработки + Nginx 1.29 для production**.
+Этот boilerplate предназначен для быстрого развёртывания Nuxt 4 в режиме **SPA (`ssr: false`)** в Docker с архитектурой **Nuxt dev-server (Node.js 24) для разработки + Nginx 1.31 для production**.
 
 ---
 
@@ -22,7 +22,7 @@
 
 ## Режим SPA: суть и для каких приложений подходит
 
-**SPA (Single Page Application, `ssr: false`)** — сервер отдаёт почти пустой `index.html` + JS-бандл, а весь HTML строится **в браузере пользователя** после загрузки JS.
+**SPA (Single Page Application, `ssr: false`)** — сервер отдаёт почти пустой HTML + JS-бандл, а весь HTML строится **в браузере пользователя** после загрузки JS.
 
 ### ✅ Когда брать SPA
 - Приложения «за логином»: админки, дашборды, CRM, внутренние тулы.
@@ -33,8 +33,6 @@
 - Нужен SEO/быстрый первый показ — берите SSG (`nuxt-starter-ssg`) или SSR (`nuxt-starter-ssr`).
 - Контент должен быть в HTML сразу (соцсети, новости) — SSR/Hybrid.
 
-> **Главное отличие от SSG:** оба используют Nginx + статику, но SSG генерирует готовый HTML по каждому маршруту (SEO 🟢), а SPA рендерит контент в браузере (SEO 🔴, зато прост и удобен «за логином»).
-
 ---
 
 ## Node vs Nginx: зачем нужен Nginx
@@ -44,7 +42,7 @@
 | Development    | Nuxt dev-server (Node) | HMR, мгновенная пересборка, source maps. Nginx тут не нужен.                       |
 | Production     | Nginx                  | Раздаёт SPA-статику (`.output/public/`). Node-рантайм в проде не нужен.            |
 
-В production мы **собираем** проект (`npm run generate` при `ssr: false` → `.output/public/`) и отдаём статику через Nginx с SPA-фолбэком на `/index.html`.
+В production мы **собираем** проект (`npm run generate` при `ssr: false` → `.output/public/`) и отдаём статику через Nginx с SPA-фолбэком на `/200.html`.
 
 ---
 
@@ -56,10 +54,12 @@
 │   ├── nginx.Dockerfile          # Multi-stage: frontend-build (generate) → nginx-base → production
 │   └── nginx/
 │       └── conf.d/
-│           └── nuxt.conf         # SPA-конфиг (try_files → /index.html, gzip, кеш /_nuxt/)
+│           └── nuxt.conf         # SPA-конфиг (try_files → /200.html, gzip, кеш /_nuxt/)
 ├── docker-compose.yml            # Базовая конфигурация и разработка (Nuxt HMR)
 ├── docker-compose.prod.yml       # Прод-конфигурация (деплой, без проброса портов)
-├── docker-compose.prod.local.yml # Prod: локальный запуск (сборка из Dockerfile)
+├── docker-compose.prod.local.yml # Добавка к prod: открытый порт на своей машине
+├── nuxt.config.ts                # Режим и настройки Nuxt
+├── app/                          # Страницы
 ├── .dockerignore                 # Исключения из контекста сборки
 ├── .env.docker                   # Шаблон Docker-переменных для .env
 ├── .env.production.example       # Пример production-переменных
@@ -80,29 +80,32 @@
 ### Шаг 1. Создание Nuxt-проекта
 
 ```bash
-npx nuxi@latest init my-nuxt-app
+npm create nuxt@latest my-nuxt-app -- --template minimal --packageManager npm --no-gitInit --no-modules
 cd my-nuxt-app
 ```
 
-> Или через временный контейнер без установки Node на хост:
+> Если Node.js на хосте нет, создайте проект через временный контейнер, из пустой папки `my-nuxt-app`:
 > ```bash
-> docker run --rm -it -v "$(pwd)":/app -w /app node:24-alpine \
->   npx nuxi@latest init .
+> docker run --rm -it -v "$(pwd)":/app -w /app node:24.24.0-alpine \
+>   npm create nuxt@latest . -- --template minimal --packageManager npm --no-gitInit --no-modules --force
 > ```
 
 ### Шаг 2. Копирование файлов boilerplate
 
-Скопируйте в корень Nuxt-проекта папку `docker/`, compose-файлы, `Makefile`, `.dockerignore`, `.env.docker`, `.env.production.example`.
+Выполните в папке проекта:
 
-### Шаг 3. Включение SPA-режима
-
-В `nuxt.config.ts` обязательно задайте:
-
-```typescript
-export default defineNuxtConfig({
-  ssr: false,
-})
+```bash
+rsync -a --exclude .git --exclude .idea --exclude .DS_Store --exclude /README.md --exclude /SETUP.md \
+  ~/WorkSpace/nuxt/nuxt-starter-spa/ ./
 ```
+
+Команда добавит новые файлы и заменит три файла, созданных Nuxt: `nuxt.config.ts`, `app/app.vue` и `.gitignore`. Если в проекте уже есть свой код, папку `app/` не копируйте, а настройки из `nuxt.config.ts` перенесите вручную.
+
+### Шаг 3. Режим SPA
+
+Он уже включён в `nuxt.config.ts`. Подробная настройка — в [README.md](README.md), раздел «Подробная настройка SPA».
+
+Там же включён опрос файлов (`usePolling`): без него Docker на Mac и Windows не всегда замечает правки.
 
 ### Шаг 4. Настройка .env
 
@@ -112,29 +115,19 @@ cp .env.docker .env
 
 ```dotenv
 NUXT_PORT=3000
-NGINX_PORT=8060
 NUXT_PUBLIC_APP_TITLE="Nuxt Starter SPA"
 # NUXT_PUBLIC_API_BASE=http://localhost:8000/api
 ```
 
-### Шаг 5. (Рекомендуется) HMR в Docker
-
-```typescript
-export default defineNuxtConfig({
-  ssr: false,
-  vite: {
-    server: { watch: { usePolling: true } },
-  },
-})
-```
-
-### Шаг 6. Запуск
+### Шаг 5. Запуск
 
 ```bash
 make setup
 ```
 
-**Готово!** Проект доступен:
+Эта команда соберёт образ, запустит контейнер, установит зависимости и дождётся, пока сайт ответит.
+
+**Готово!**
 - **Nuxt dev-server (HMR):** http://localhost:3000
 
 ---
@@ -166,7 +159,7 @@ make up-prod
 - Multi-stage сборка: `npm run generate` (при `ssr: false`) → копирование `.output/public/` в образ Nginx
 - Иммутабельный образ — код внутрь не монтируется
 - Nginx отдаёт статику с gzip и кешированием `/_nuxt/`
-- Любой неизвестный маршрут отдаёт `/index.html` (клиентский роутинг)
+- Любой неизвестный маршрут отдаёт `/200.html` (клиентский роутинг)
 
 ---
 
@@ -228,7 +221,12 @@ make up-prod
 make logs-prod
 ```
 
-Для реального деплоя используется `docker-compose.prod.yml` (без проброса портов — порт публикует внешний reverse proxy / ingress).
+Для сервера используется только `docker-compose.prod.yml`: порты наружу он не открывает.
+
+**Dokploy:**
+1. Создайте сервис типа **Compose** и укажите файл `docker-compose.prod.yml`.
+2. Перенесите значения из `.env.production` в **Environment**. `NGINX_PORT` не нужен.
+3. В **Domains** выберите сервис `nuxt-nginx-spa` и порт `80`. HTTPS берёт на себя Traefik.
 
 Что важно проверить перед деплоем:
 - Корректные значения `NUXT_PUBLIC_*` (они «запекаются» в клиентский бандл при сборке!)
@@ -273,24 +271,14 @@ make logs-prod
 
 ## Переменные окружения Nuxt
 
-При SPA (`ssr: false`) публичные переменные (`NUXT_PUBLIC_*`) **«запекаются» в клиентский бандл при сборке** (`npm run generate`), а не читаются в рантайме.
+`NUXT_PUBLIC_*` вписываются в файлы сайта **при сборке**. После правки `.env.production` выполните `make up-prod`: одного перезапуска мало. Новую переменную добавьте в четыре места:
 
-Последствия:
-- Для разных окружений (staging/production) нужны **разные сборки** образа.
-- Менять `NUXT_PUBLIC_*` без пересборки бесполезно.
-- В коде переменные доступны через `useRuntimeConfig().public`.
+1. `runtimeConfig.public` в `nuxt.config.ts`;
+2. `.env.docker` и `.env.production.example` (и в свои `.env`, `.env.production`);
+3. `args` в `docker-compose.prod.yml`;
+4. `ARG` в `docker/nginx.Dockerfile`.
 
-```typescript
-export default defineNuxtConfig({
-  ssr: false,
-  runtimeConfig: {
-    public: {
-      appTitle: '',   // ← NUXT_PUBLIC_APP_TITLE
-      apiBase: '',    // ← NUXT_PUBLIC_API_BASE
-    },
-  },
-})
-```
+Секретов в этом режиме быть не может: всё, что есть в файлах сайта, видно любому.
 
 ---
 
@@ -313,7 +301,7 @@ export default defineNuxtConfig({
 ### Пустая страница / 404 при перезагрузке в проде
 - Убедитесь, что в `nuxt.config.ts` стоит `ssr: false`
 - Проверьте, что `npm run generate` отрабатывает без ошибок (`make npm-generate`)
-- SPA-маршруты обрабатываются через `try_files … /index.html` — проверьте `nuxt.conf`
+- SPA-маршруты обрабатываются через `try_files … /200.html` — проверьте `nuxt.conf`
 
 ### Новый пакет не виден в контейнере
 - Устанавливайте пакеты через контейнер: `make npm-add PACKAGE=<pkg>`

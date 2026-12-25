@@ -1,5 +1,5 @@
 # ==========================================
-# Nuxt 3 (SPA) Docker (Boilerplate)
+# Nuxt 4 (SPA) Docker (Boilerplate)
 # ==========================================
 
 .PHONY: \
@@ -21,7 +21,7 @@ NC=\033[0m
 
 # Переменные Compose
 COMPOSE = docker compose -f docker-compose.yml
-COMPOSE_PROD = docker compose --env-file .env.production -f docker-compose.prod.local.yml
+COMPOSE_PROD = docker compose --env-file .env.production -f docker-compose.prod.yml -f docker-compose.prod.local.yml
 
 # Порт Nuxt (dev) из .env, по умолчанию 3000
 NUXT_PORT := $(shell grep '^NUXT_PORT=' .env 2>/dev/null | cut -d '=' -f 2- | tr -d '[:space:]')
@@ -29,8 +29,8 @@ ifeq ($(NUXT_PORT),)
 NUXT_PORT := 3000
 endif
 
-# Порт Nginx (prod local) из .env, по умолчанию 8060
-NGINX_PORT := $(shell grep '^NGINX_PORT=' .env 2>/dev/null | cut -d '=' -f 2- | tr -d '[:space:]')
+# Порт Nginx (prod local) из .env.production, по умолчанию 8060
+NGINX_PORT := $(shell grep '^NGINX_PORT=' .env.production 2>/dev/null | cut -d '=' -f 2- | tr -d '[:space:]')
 ifeq ($(NGINX_PORT),)
 NGINX_PORT := 8060
 endif
@@ -40,7 +40,7 @@ NODE_SERVICE=nuxt-node-spa
 NGINX_SERVICE=nuxt-nginx-spa
 
 help: ## Показать справку
-	@echo "$(YELLOW)Nuxt 3 (SPA) Docker Boilerplate$(NC)"
+	@echo "$(YELLOW)Nuxt 4 (SPA) Docker Boilerplate$(NC)"
 	@echo "======================================"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "$(GREEN)%-20s$(NC) %s\n", $$1, $$2}'
 
@@ -54,6 +54,7 @@ check-files: ## Проверить наличие всех необходимы�
 
 check-files-prod: ## Проверить наличие файлов для prod
 	@echo "$(YELLOW)Проверка файлов конфигурации...$(NC)"
+	@test -f docker-compose.prod.yml || (echo "$(RED)✗ docker-compose.prod.yml не найден$(NC)" && exit 1)
 	@test -f docker-compose.prod.local.yml || (echo "$(RED)✗ docker-compose.prod.local.yml не найден$(NC)" && exit 1)
 	@test -f .env.production || (echo "$(RED)✗ .env.production не найден. Создайте его из .env.production.example$(NC)" && exit 1)
 	@test -f docker/nginx.Dockerfile || (echo "$(RED)✗ docker/nginx.Dockerfile не найден$(NC)" && exit 1)
@@ -120,8 +121,9 @@ setup: ## Полная инициализация проекта с нуля
 		echo "$(YELLOW)Создаю .env из .env.docker...$(NC)"; \
 		cp .env.docker .env; \
 	fi
+	@make check-files
 	@make build
-	@make up
+	$(COMPOSE) up -d --wait
 	@echo "$(GREEN)✓ Проект готов: http://localhost:$(NUXT_PORT)$(NC)"
 
 install-deps: ## Установить NPM зависимости в контейнере
@@ -150,13 +152,13 @@ npm-generate: ## Сгенерировать статику SPA (npm run generate
 # --- Утилиты ---
 
 info: ## Показать информацию о проекте
-	@echo "$(YELLOW)Nuxt 3 (SPA) Docker Environment$(NC)"
+	@echo "$(YELLOW)Nuxt 4 (SPA) Docker Environment$(NC)"
 	@echo "======================================"
 	@echo "$(GREEN)Сервисы:$(NC)"
 	@echo "  • Node.js 24 (Alpine) + Nuxt — dev-сервер с HMR"
-	@echo "  • Nginx 1.29 (Alpine)        — отдача статики .output/public/ (prod)"
+	@echo "  • Nginx 1.31 (Alpine)        — отдача статики .output/public/ (prod)"
 	@echo ""
-	@echo "$(GREEN)Режим рендеринга:$(NC) SPA (ssr: false → пустой index.html + клиентский рендер)"
+	@echo "$(GREEN)Режим рендеринга:$(NC) SPA (ssr: false → пустой HTML, страницу рисует браузер)"
 	@echo ""
 	@echo "$(GREEN)Порты:$(NC)"
 	@echo "  • $(NUXT_PORT) - Nuxt dev-server (dev)"

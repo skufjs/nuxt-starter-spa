@@ -5,6 +5,11 @@ services:
       context: .
       dockerfile: docker/nginx.Dockerfile
       target: production
+      # Вписываются в файлы сайта при сборке. Новую переменную добавьте сюда,
+      # в .env.production, в runtimeConfig и в nginx.Dockerfile (ARG)
+      args:
+        NUXT_PUBLIC_APP_TITLE: ${NUXT_PUBLIC_APP_TITLE:-}
+        NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-}
     image: nuxt-nginx-spa:latest
     pull_policy: never
     container_name: nuxt-nginx-spa
@@ -12,7 +17,7 @@ services:
     networks:
       - nuxt-spa-network
     healthcheck:
-      test: [ "CMD-SHELL", "wget -qO- http://localhost/ > /dev/null 2>&1 || exit 1" ]
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1/ > /dev/null 2>&1 || exit 1" ]
       interval: 10s
       timeout: 5s
       retries: 5

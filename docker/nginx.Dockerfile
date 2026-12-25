@@ -1,5 +1,5 @@
 # ==============================================================================
-# Многоэтапный образ Nginx — Alpine (Nuxt 3, режим SPA, production)
+# Многоэтапный образ Nginx — Alpine (Nuxt 4, режим SPA, production)
 # ==============================================================================
 # Назначение:
 # - Production: генерирует SPA-статику через Nuxt (npm run generate при ssr: false)
@@ -18,7 +18,7 @@
 # ==============================================================================
 # Генерация SPA-статики через Nuxt (nuxt generate при ssr: false)
 # ==============================================================================
-FROM node:24-alpine AS frontend-build
+FROM node:24.24.0-alpine AS frontend-build
 
 WORKDIR /app
 
@@ -28,13 +28,16 @@ RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
 # Копируем проект и генерируем SPA-статику в /app/.output/public
 COPY . ./
+# Публичные настройки сайта: при сборке Nuxt вписывает их в готовые страницы
+ARG NUXT_PUBLIC_APP_TITLE
+ARG NUXT_PUBLIC_API_BASE
 RUN npm run generate
 
 
 # ==============================================================================
 # Базовый образ Nginx
 # ==============================================================================
-FROM nginx:1.29-alpine AS nginx-base
+FROM nginx:1.31.11-alpine AS nginx-base
 
 WORKDIR /usr/share/nginx/html
 

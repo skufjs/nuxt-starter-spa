@@ -127,7 +127,7 @@ Browser → Nginx (:80) → готовые файлы внутри образа
 *   `make up-prod` — Запустить production-сборку локально (Nginx на порту `8060`).
 *   `make down` — Остановить контейнеры.
 *   `make setup` — Полная инициализация проекта.
-*   `make npm-add PACKAGE=@pinia/nuxt` — Установить npm-пакет в контейнере.
+*   `make npm-require PACKAGE=@pinia/nuxt` — Установить npm-пакет в контейнере.
 *   `make npm-generate` — Сгенерировать SPA-статику (`.output/public/`).
 *   `make shell-node` — Войти в консоль Node-контейнера.
 *   `make info` — Показать информацию о портах и сервисах.

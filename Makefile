@@ -4,12 +4,12 @@
 
 .PHONY: \
 	help check-files check-files-prod \
-	up up-prod down down-prod restart build rebuild rebuild-prod \
+	up up-prod down down-prod restart build build-prod rebuild rebuild-prod \
 	logs logs-prod logs-node logs-nginx-prod \
-	status \
+	status status-prod \
 	shell-node shell-nginx-prod \
-	setup install-deps \
-	npm npm-install npm-add npm-add-dev npm-generate npm-dev \
+	setup \
+	npm npm-install npm-require npm-require-dev npm-generate \
 	info validate \
 	clean clean-all dev-reset clean-prod clean-all-prod prod-reset
 
@@ -83,6 +83,9 @@ restart: ## Перезапустить контейнеры
 build: ## Собрать образы (Dev)
 	$(COMPOSE) build
 
+build-prod: ## Собрать образы (Prod)
+	$(COMPOSE_PROD) build
+
 rebuild: ## Пересобрать образы без кэша (Dev)
 	$(COMPOSE) build --no-cache
 
@@ -91,6 +94,9 @@ rebuild-prod: ## Пересобрать prod образы без кэша
 
 status: ## Статус контейнеров
 	$(COMPOSE) ps
+
+status-prod: ## Статус контейнеров (Prod)
+	$(COMPOSE_PROD) ps -a
 
 # --- Логи ---
 
@@ -126,9 +132,6 @@ setup: ## Полная инициализация проекта с нуля
 	$(COMPOSE) up -d --wait
 	@echo "$(GREEN)✓ Проект готов: http://localhost:$(NUXT_PORT)$(NC)"
 
-install-deps: ## Установить NPM зависимости в контейнере
-	$(COMPOSE) exec $(NODE_SERVICE) npm install
-
 # --- Команды NPM ---
 
 npm: ## Запустить произвольную npm-команду (make npm CMD="run lint")
@@ -137,14 +140,11 @@ npm: ## Запустить произвольную npm-команду (make npm
 npm-install: ## Установить NPM зависимости (npm install)
 	$(COMPOSE) exec $(NODE_SERVICE) npm install
 
-npm-add: ## Установить пакет (make npm-add PACKAGE=@pinia/nuxt)
+npm-require: ## Установить пакет (make npm-require PACKAGE=@pinia/nuxt)
 	$(COMPOSE) exec $(NODE_SERVICE) npm install $(PACKAGE)
 
-npm-add-dev: ## Установить dev-пакет (make npm-add-dev PACKAGE=eslint)
+npm-require-dev: ## Установить dev-пакет (make npm-require-dev PACKAGE=eslint)
 	$(COMPOSE) exec $(NODE_SERVICE) npm install -D $(PACKAGE)
-
-npm-dev: ## Запустить Nuxt dev-server вручную
-	$(COMPOSE) exec $(NODE_SERVICE) npm run dev -- --host 0.0.0.0 --port 3000
 
 npm-generate: ## Сгенерировать статику SPA (npm run generate → .output/public)
 	$(COMPOSE) exec $(NODE_SERVICE) npm run generate
